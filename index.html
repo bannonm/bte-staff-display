@@ -47,6 +47,8 @@
   .last-updated{margin-top:16px;font-size:11px;color:var(--text-dim);}
   .tier-icon-placeholder{
     margin-bottom:4px;
+    display:flex;
+    justify-content:center;
   }
   .trend-row{
     margin-top:14px; display:flex; align-items:center; justify-content:center;
@@ -109,7 +111,7 @@
 
   function renderTierIcon(band) {
     document.getElementById('tier-icon').innerHTML =
-      `<img src="icons/status-${band}.png" alt="Tank status" style="width:120px;display:block;">`;
+      `<img src="icons/status-${band}.png" alt="Tank status" style="width:170px;display:block;">`;
   }
 
   function render(data) {
