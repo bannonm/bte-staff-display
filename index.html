@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Big Tank Energy — Status</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/bte-icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0B1E3A">
+<style>
+  :root{
+    --navy:#0B1E3A; --navy-deep:#071429;
+    --water:#2F8FE0; --foam:#EAF4FC; --gold:#E8B23C;
+    --danger:#E0524A; --ok:#3FBF8F; --warn:#E0A83F; --text-dim:#8CA0BE;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--navy-deep); color:var(--foam);
+    min-height:100vh; display:flex; flex-direction:column; align-items:center;
+    padding:24px 20px;
+  }
+  header{display:flex; align-items:center; gap:12px; margin-bottom:28px; align-self:flex-start;}
+  header img{width:40px;height:40px;border-radius:10px;}
+  header .name{font-size:18px;font-weight:800;}
+  header .tag{font-size:11px;color:#6BB6F0;font-weight:700;}
+  .card{
+    background:linear-gradient(180deg,#0F2647,#0B1E3A);
+    border:1px solid rgba(255,255,255,0.06);
+    border-radius:20px; padding:28px; width:100%; max-width:360px;
+    text-align:center;
+  }
+  .gauge{position:relative;width:220px;height:220px;margin:0 auto;}
+  .gauge svg{transform:rotate(-90deg);}
+  .gauge-label{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);}
+  .gauge-label .pct{font-size:44px;font-weight:800;}
+  .gauge-label .gal{font-size:14px;color:var(--text-dim);margin-top:2px;}
+  .status-pill{
+    margin-top:18px; display:inline-block; font-size:14px; font-weight:700;
+    padding:7px 16px; border-radius:999px;
+    background:rgba(63,191,143,0.15); color:var(--ok);
+  }
+  .status-pill.warn{background:rgba(224,168,63,0.15);color:var(--warn);}
+  .status-pill.danger{background:rgba(224,82,74,0.15);color:var(--danger);}
+  .status-pill.pending{background:rgba(140,160,190,0.15);color:var(--text-dim);}
+  .last-updated{margin-top:16px;font-size:11px;color:var(--text-dim);}
+  .tier-icon-placeholder{
+    margin-bottom:4px;
+  }
+  .trend-row{
+    margin-top:14px; display:flex; align-items:center; justify-content:center;
+    gap:6px; font-size:13px; color:var(--text-dim); font-weight:600;
+  }
+  .trend-row .arrow{font-size:16px;}
+  .trend-row.rising{color:#6BB6F0;}
+  .trend-row.draining{color:var(--warn);}
+</style>
+</head>
+<body>
+
+<header>
+  <img src="icons/bte-icon-180.png" alt="BTE">
+  <div>
+    <div class="name">Big Tank Energy</div>
+    <div class="tag">NOT EMPTY. YET.</div>
+  </div>
+</header>
+
+<div class="card">
+  <div class="tier-icon-placeholder" id="tier-icon"></div>
+  <div class="gauge">
+    <svg width="220" height="220" viewBox="0 0 220 220">
+      <circle cx="110" cy="110" r="94" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="18"/>
+      <circle id="gauge-arc" cx="110" cy="110" r="94" fill="none" stroke="#2F8FE0" stroke-width="18"
+              stroke-linecap="round" stroke-dasharray="591" stroke-dashoffset="591"/>
+    </svg>
+    <div class="gauge-label">
+      <div class="pct" id="pct-display">--%</div>
+      <div class="gal" id="gal-display">loading...</div>
+    </div>
+  </div>
+  <div class="trend-row" id="trend-row"></div>
+  <div class="status-pill pending" id="status-pill">Loading</div>
+  <div class="last-updated" id="last-updated"></div>
+</div>
+
+<script>
+  // This page intentionally contains NO database credentials, table names,
+  // or Supabase reference of any kind. It only ever fetches 3 numbers from
+  // a locked-down status endpoint — there is nothing else here to extract,
+  // even by viewing source or pasting this code elsewhere.
+  const STATUS_URL = "https://bte-bluebot-poller.bannon-matthew.workers.dev/status";
+  const CIRCUMFERENCE = 2 * Math.PI * 94;
+
+  function renderTrend(trend) {
+    const row = document.getElementById('trend-row');
+    row.className = 'trend-row';
+    if (trend === 'rising') {
+      row.classList.add('rising');
+      row.innerHTML = '<span class="arrow">&#8599;</span> Rising (last 3 hrs)';
+    } else if (trend === 'draining') {
+      row.classList.add('draining');
+      row.innerHTML = '<span class="arrow">&#8600;</span> Draining (last 3 hrs)';
+    } else {
+      row.innerHTML = '<span class="arrow">&#8594;</span> Steady (last 3 hrs)';
+    }
+  }
+
+  function renderTierIcon(band) {
+    document.getElementById('tier-icon').innerHTML =
+      `<img src="icons/status-${band}.png" alt="Tank status" style="width:120px;display:block;">`;
+  }
+
+  function render(data) {
+    const arc = document.getElementById('gauge-arc');
+    const pill = document.getElementById('status-pill');
+
+    if (!data.calibrated) {
+      document.getElementById('pct-display').textContent = "--%";
+      document.getElementById('gal-display').textContent = "awaiting calibration";
+      pill.className = "status-pill pending";
+      pill.textContent = "Awaiting calibration";
+      document.getElementById('trend-row').innerHTML = '';
+      return;
+    }
+
+    const offset = CIRCUMFERENCE - (data.pct / 100) * CIRCUMFERENCE;
+    arc.style.strokeDasharray = CIRCUMFERENCE;
+    arc.style.strokeDashoffset = offset;
+
+    let color = "#2F8FE0", pillClass = "ok", pillText = "Looking good";
+    if (data.status === "critical") { color = "#E0524A"; pillClass = "danger"; pillText = "Critically low"; }
+    else if (data.status === "low") { color = "#E0A83F"; pillClass = "warn"; pillText = "Running low"; }
+
+    arc.setAttribute('stroke', color);
+    document.getElementById('pct-display').textContent = data.pct + "%";
+    document.getElementById('gal-display').textContent = data.gallons.toLocaleString() + " / " + data.capacity.toLocaleString() + " gal";
+    pill.className = "status-pill " + pillClass;
+    pill.textContent = pillText;
+
+    renderTrend(data.trend);
+    renderTierIcon(data.band);
+  }
+
+  async function refresh() {
+    try {
+      const res = await fetch(STATUS_URL);
+      const data = await res.json();
+      render(data);
+      document.getElementById('last-updated').textContent =
+        "Updated " + new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+    } catch (e) {
+      document.getElementById('status-pill').textContent = "Connection error";
+    }
+  }
+
+  refresh();
+  setInterval(refresh, 60000); // refresh every 60 seconds
+</script>
+
+</body>
+</html>
