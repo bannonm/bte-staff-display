@@ -92,7 +92,7 @@
   // or Supabase reference of any kind. It only ever fetches 3 numbers from
   // a locked-down status endpoint — there is nothing else here to extract,
   // even by viewing source or pasting this code elsewhere.
-  const STATUS_URL = "https://bte.altiusdevelopment.com/status";
+  const STATUS_URL = "https://bte-bluebot-poller.bannon-matthew.workers.dev/status";
   const CIRCUMFERENCE = 2 * Math.PI * 94;
 
   function renderTrend(trend) {
@@ -109,9 +109,11 @@
     }
   }
 
+  const ICON_VERSION = 2; // bump this number any time icon files are replaced
+
   function renderTierIcon(band) {
     document.getElementById('tier-icon').innerHTML =
-      `<img src="icons/status-${band}.png" alt="Tank status" style="width:170px;display:block;">`;
+      `<img src="icons/status-${band}.png?v=${ICON_VERSION}" alt="Tank status" style="width:170px;display:block;">`;
   }
 
   function render(data) {
@@ -159,6 +161,10 @@
 
   refresh();
   setInterval(refresh, 60000); // refresh every 60 seconds
+
+  // Log this page load once (not on every 60s refresh) — fire-and-forget,
+  // failures here should never affect the tank status display.
+  fetch(STATUS_URL.replace("/status", "/visit")).catch(() => {});
 </script>
 
 </body>
